@@ -257,25 +257,25 @@ export default function PuntosPage() {
                       <button onClick={() => setEditando({ det: d, puntos: String(d.puntos), msgs: String(d.mensajes_perdidos), motivo: '' })} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:text-amber-500 cursor-pointer" title="Corregir registro">
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
-                      {miRol === "admin" && (
-                        <button
-                          onClick={async () => {
-                            if (confirm("¿Eliminar este registro de puntos definitivamente?")) {
-                              await eliminarDetallePunto(supabase, d.id, r.id, miId);
-                              cargar();
-                            }
-                          }}
-                          className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:text-red-500 cursor-pointer ml-1.5"
-                          title="Eliminar registro"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
+                    )}
+                    {miRol === 'admin' && (
+                      <button
+                        onClick={async () => {
+                          if (confirm('¿Eliminar este registro de puntos definitivamente?')) {
+                            await eliminarDetallePunto(supabase, d.id, r.id, miId)
+                            cargar()
+                          }
+                        }}
+                        className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:text-red-500 cursor-pointer ml-1.5"
+                        title="Eliminar registro"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     )}
                   </td>
                 </tr>
               )
-            }))}
+            })}
           </tbody>
         </table>
       </div>
