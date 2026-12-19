@@ -121,7 +121,7 @@ export default function PuntosPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5"><CheckSquare className="w-6 h-6 text-emerald-500" /> Registro de Puntos por Turno</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Turno nocturno (7pm-7am) va con la fecha operativa del día siguiente.</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">La fecha seleccionada es la fecha contable oficial en la que se registrarán estos puntos y ganancias.</p>
       </div>
 
       {msg && <div className={`p-4 rounded-xl border text-sm ${msg.tipo === 'ok' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500' : 'bg-red-500/10 border-red-500/30 text-red-400'}`}>{msg.texto}</div>}

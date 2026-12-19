@@ -68,7 +68,7 @@ export default function CalendarioPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5"><Calendar className="w-6 h-6 text-blue-500" /> Calendario y Cobertura de Turnos</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Organiza turnos diurnos, nocturnos (fecha operativa siguiente), turnos de 8h y descansos.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Organiza turnos diurnos, nocturnos, turnos de 8h y descansos según la fecha seleccionada.</p>
         </div>
         <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm font-medium" />
       </div>
