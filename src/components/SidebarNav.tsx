@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import ThemeToggle from './ThemeToggle'
 import {
-  LayoutDashboard, Users, Briefcase, CheckSquare, DollarSign,
+  LayoutDashboard, Users, Briefcase, CheckSquare, DollarSign, TableProperties,
   AlertTriangle, ClipboardList, Calendar, ShieldAlert, Menu, X, LogOut, ShieldCheck,
 } from 'lucide-react'
 
@@ -29,6 +29,7 @@ export default function SidebarNav({ usuario }: Props) {
     { href: '/dashboard', label: 'Panel Principal', icono: LayoutDashboard, roles: ['admin', 'jefe', 'supervisor', 'empleado'] },
     { href: '/dashboard/puntos', label: 'Registrar Puntos', icono: CheckSquare, roles: ['admin', 'jefe', 'supervisor', 'empleado'] },
     { href: '/dashboard/ganancias', label: 'Ganancias', icono: DollarSign, roles: ['admin', 'jefe', 'supervisor', 'empleado'] },
+    { href: '/dashboard/planilla', label: 'Planilla Mensual', icono: TableProperties, roles: ['admin', 'jefe', 'supervisor', 'empleado'] },
     { href: '/dashboard/multas', label: 'Multas', icono: AlertTriangle, roles: ['admin', 'jefe', 'supervisor', 'empleado'] },
     { href: '/dashboard/tareas', label: 'Tareas', icono: ClipboardList, roles: ['admin', 'jefe', 'supervisor', 'empleado'] },
     { href: '/dashboard/calendario', label: 'Calendario y Turnos', icono: Calendar, roles: ['admin', 'jefe', 'supervisor', 'empleado'] },
