@@ -15,7 +15,10 @@ interface RegistroHistorial {
   id: string; trabajador_id: string; fecha_operativa: string; tipo_turno: string
   es_dia_libre: boolean; observaciones: string | null; detalle_registro_puntos: DetalleHistorial[]
 }
-
+interface EditState {
+  reg: RegistroHistorial; det: DetalleHistorial; fecha: string; turno: string
+  perfil_id: string; puntos: string; msgs: string; motivo: string
+}
 export default function PuntosPage() {
   const supabase = createClient()
   const [miId, setMiId] = useState('')
@@ -29,7 +32,7 @@ export default function PuntosPage() {
   const [esDiaLibre, setEsDiaLibre] = useState(false)
   const [obs, setObs] = useState('')
   const [lineas, setLineas] = useState<LineaPunto[]>([{ perfil_id: '', puntos: '', mensajes_perdidos: '0' }])
-  const [editando, setEditando] = useState<{ det: DetalleHistorial; puntos: string; msgs: string; motivo: string } | null>(null)
+  const [editando, setEditando] = useState<EditState | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'err'; texto: string } | null>(null)
 
@@ -38,10 +41,7 @@ export default function PuntosPage() {
     if (!user) return
     setMiId(user.id)
     const { data: me } = await supabase.from('usuarios').select('rol, turno_habitual').eq('id', user.id).single()
-    if (me) {
-      setMiRol(me.rol)
-      if (me.turno_habitual) setTurno(me.turno_habitual)
-    }
+    if (me) { setMiRol(me.rol); if (me.turno_habitual) setTurno(me.turno_habitual) }
     const [{ data: p }, { data: a }, { data: u }, { data: h }] = await Promise.all([
       supabase.from('perfiles').select('id, nombre').order('nombre'),
       supabase.from('trabajador_perfiles').select('perfil_id, porcentaje_comision, trabajador_id').eq('activo', true),
@@ -52,69 +52,47 @@ export default function PuntosPage() {
     if (a) {
       setAsignaciones(a)
       const mias = a.filter((x) => x.trabajador_id === user.id)
-      if (mias.length > 0 && lineas[0].perfil_id === '') {
-        setLineas(mias.map((m) => ({ perfil_id: m.perfil_id, puntos: '', mensajes_perdidos: '0' })))
-      }
+      if (mias.length > 0 && lineas[0].perfil_id === '') setLineas(mias.map((m) => ({ perfil_id: m.perfil_id, puntos: '', mensajes_perdidos: '0' })))
     }
-    if (u) {
-      const mapa: Record<string, string> = {}
-      u.forEach((x) => { mapa[x.id] = `${x.nombre_completo} (${x.codigo_interno})` })
-      setUsuariosMap(mapa)
-    }
+    if (u) { const m: Record<string, string> = {}; u.forEach((x) => { m[x.id] = `${x.nombre_completo} (${x.codigo_interno})` }); setUsuariosMap(m) }
     if (h) setHistorial(h as RegistroHistorial[])
   }
 
   useEffect(() => { cargar() }, [])
-
-  const obtenerPct = (perfilId: string) => {
-    const asig = asignaciones.find((a) => a.trabajador_id === miId && a.perfil_id === perfilId)
-    return asig ? Number(asig.porcentaje_comision) : 0
-  }
-
+  const obtenerPct = (perfilId: string, tId = miId) => Number(asignaciones.find((a) => a.trabajador_id === tId && a.perfil_id === perfilId)?.porcentaje_comision || 0)
   const enviarRegistro = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setMsg(null)
-    const validas = lineas.filter((l) => l.perfil_id && Number(String(l.puntos).replace(",", ".")) >= 0 && l.puntos !== '')
+    e.preventDefault(); setMsg(null)
+    const validas = lineas.filter((l) => l.perfil_id && l.puntos !== '' && Number(String(l.puntos).replace(',', '.')) >= 0)
     if (validas.length === 0) return setMsg({ tipo: 'err', texto: 'Ingresa al menos un perfil con puntos.' })
     setGuardando(true)
     const { data: reg, error: errReg } = await supabase.from('registros_turno').insert({
-      trabajador_id: miId, fecha_operativa: fechaOp, tipo_turno: turno,
-      es_dia_libre: esDiaLibre, observaciones: obs.trim() || null, creado_por: miId,
+      trabajador_id: miId, fecha_operativa: fechaOp, tipo_turno: turno, es_dia_libre: esDiaLibre, observaciones: obs.trim() || null, creado_por: miId,
     }).select().single()
-    if (errReg || !reg) {
-      setGuardando(false)
-      return setMsg({ tipo: 'err', texto: errReg?.message?.includes('idx_registro_unico_normal') ? 'Ya enviaste un registro para esta fecha y turno.' : (errReg?.message || 'Error al registrar') })
-    }
+    if (errReg || !reg) { setGuardando(false); return setMsg({ tipo: 'err', texto: errReg?.message || 'Error al registrar' }) }
     const detalles = validas.map((l) => ({
-      registro_id: reg.id, perfil_id: l.perfil_id, puntos: Number(String(l.puntos).replace(",", ".")),
-      mensajes_perdidos: Math.max(0, parseInt(l.mensajes_perdidos || '0', 10)),
-      porcentaje_aplicado: obtenerPct(l.perfil_id),
+      registro_id: reg.id, perfil_id: l.perfil_id, puntos: Number(String(l.puntos).replace(',', '.')),
+      mensajes_perdidos: Math.max(0, parseInt(l.mensajes_perdidos || '0', 10)), porcentaje_aplicado: obtenerPct(l.perfil_id),
     }))
     const { error: errDet } = await supabase.from('detalle_registro_puntos').insert(detalles)
     if (errDet) { setGuardando(false); return setMsg({ tipo: 'err', texto: errDet.message }) }
-    setLineas(lineas.map((l) => ({ ...l, puntos: '', mensajes_perdidos: '0' })))
-    setObs('')
-    setGuardando(false)
-    setMsg({ tipo: 'ok', texto: '¡Registro definitivo guardado!' })
-    cargar()
+    setLineas(lineas.map((l) => ({ ...l, puntos: '', mensajes_perdidos: '0' }))); setObs(''); setGuardando(false)
+    setMsg({ tipo: 'ok', texto: '¡Registro definitivo guardado!' }); cargar()
   }
 
   const guardarCorreccion = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!editando) return
-    const { error } = await supabase.from('detalle_registro_puntos')
-      .update({ puntos: Number(String(editando.puntos).replace(",", ".")), mensajes_perdidos: Math.max(0, parseInt(editando.msgs || '0', 10)) })
-      .eq('id', editando.det.id)
-    if (!error) {
-      await supabase.from('auditoria').insert({
-        usuario_id: miId, tabla_afectada: 'detalle_registro_puntos', registro_id: editando.det.id,
-        accion: 'CORREGIR_PUNTOS', motivo: editando.motivo,
-      })
-      setEditando(null)
-      cargar()
-    }
+    e.preventDefault(); if (!editando) return; setMsg(null)
+    const nuevosPts = Number(String(editando.puntos).replace(',', '.'))
+    const nuevosMsgs = Math.max(0, parseInt(editando.msgs || '0', 10))
+    const nuevoPct = editando.perfil_id !== editando.det.perfil_id ? obtenerPct(editando.perfil_id, editando.reg.trabajador_id) : editando.det.porcentaje_aplicado
+    await supabase.from('registros_turno').update({ fecha_operativa: editando.fecha, tipo_turno: editando.turno }).eq('id', editando.reg.id)
+    await supabase.from('detalle_registro_puntos').update({ perfil_id: editando.perfil_id, puntos: nuevosPts, mensajes_perdidos: nuevosMsgs, porcentaje_aplicado: nuevoPct }).eq('id', editando.det.id)
+    await supabase.from('auditoria').insert({
+      usuario_id: miId, tabla_afectada: 'detalle_registro_puntos', registro_id: editando.det.id, accion: 'CORREGIR_REGISTRO_COMPLETO', motivo: editando.motivo,
+      datos_nuevos: { fecha: editando.fecha, turno: editando.turno, perfil_id: editando.perfil_id, puntos: nuevosPts, mensajes_perdidos: nuevosMsgs },
+    })
+    setEditando(null); setMsg({ tipo: 'ok', texto: 'Registro actualizado y guardado en auditoría.' }); cargar()
   }
-  const totalGananciaPrevia = lineas.reduce((acc, l) => acc + (Number(String(l.puntos || "0").replace(",", ".")) * (obtenerPct(l.perfil_id) / 100)), 0)
+  const totalGananciaPrevia = lineas.reduce((acc, l) => acc + (Number(String(l.puntos || '0').replace(',', '.')) * (obtenerPct(l.perfil_id) / 100)), 0)
   const puedeCorregir = ['admin', 'jefe', 'supervisor'].includes(miRol)
 
   return (
@@ -123,21 +101,15 @@ export default function PuntosPage() {
         <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5"><CheckSquare className="w-6 h-6 text-emerald-500" /> Registro de Puntos por Turno</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">La fecha seleccionada es la fecha contable oficial en la que se registrarán estos puntos y ganancias.</p>
       </div>
-
       {msg && <div className={`p-4 rounded-xl border text-sm ${msg.tipo === 'ok' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500' : 'bg-red-500/10 border-red-500/30 text-red-400'}`}>{msg.texto}</div>}
-
       <form onSubmit={enviarRegistro} className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <input type="date" required value={fechaOp} onChange={(e) => setFechaOp(e.target.value)} className="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm" />
           <select value={turno} onChange={(e) => setTurno(e.target.value)} className="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm">
-            <option value="diurno">☀️ Diurno (7am - 7pm)</option>
-            <option value="nocturno">🌙 Nocturno (7pm - 7am)</option>
-            <option value="especial_8h">⏱️ Especial 8h</option>
-            <option value="adicional">➕ Adicional</option>
+            <option value="diurno">☀️ Diurno (7am - 7pm)</option><option value="nocturno">🌙 Nocturno (7pm - 7am)</option><option value="especial_8h">⏱️ Especial 8h</option><option value="adicional">➕ Adicional</option>
           </select>
           <label className="flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" checked={esDiaLibre} onChange={(e) => setEsDiaLibre(e.target.checked)} /> Trabajado en día libre</label>
         </div>
-
         <div className="space-y-3">
           <button type="button" onClick={() => setLineas([...lineas, { perfil_id: '', puntos: '', mensajes_perdidos: '0' }])} className="text-xs flex items-center gap-1 text-blue-500 cursor-pointer"><Plus className="w-3.5 h-3.5" /> Añadir otro perfil</button>
           {lineas.map((l, idx) => {
@@ -145,33 +117,43 @@ export default function PuntosPage() {
             return (
               <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
                 <select required value={l.perfil_id} onChange={(e) => { const c = [...lineas]; c[idx].perfil_id = e.target.value; setLineas(c) }} className="sm:col-span-4 px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-sm">
-                  <option value="">Selecciona perfil...</option>
-                  {perfiles.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                  <option value="">Selecciona perfil...</option>{perfiles.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                 </select>
                 <input type="text" inputMode="decimal" required value={l.puntos} onChange={(e) => { const c = [...lineas]; c[idx].puntos = e.target.value; setLineas(c) }} placeholder="Puntos *" className="sm:col-span-3 px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-sm" />
                 <input type="number" min="0" required value={l.mensajes_perdidos} onChange={(e) => { const c = [...lineas]; c[idx].mensajes_perdidos = e.target.value; setLineas(c) }} placeholder="Msjs perd." className="sm:col-span-2 px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-sm" />
-                <div className="sm:col-span-2 text-xs text-right"><span className="text-slate-400 block">{pct}%</span><span className="font-bold text-emerald-500">${(Number(String(l.puntos || "0").replace(",", ".")) * (pct / 100)).toFixed(2)} USD</span></div>
+                <div className="sm:col-span-2 text-xs text-right"><span className="text-slate-400 block">{pct}%</span><span className="font-bold text-emerald-500">${(Number(String(l.puntos || '0').replace(',', '.')) * (pct / 100)).toFixed(2)} USD</span></div>
                 <div className="sm:col-span-1 text-right">{lineas.length > 1 && <button type="button" onClick={() => setLineas(lineas.filter((_, i) => i !== idx))} className="text-red-400 cursor-pointer"><Trash2 className="w-4 h-4" /></button>}</div>
               </div>
             )
           })}
         </div>
-
         <input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Observaciones..." className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm" />
         <div className="flex justify-between items-center pt-2 border-t border-slate-200 dark:border-slate-800">
           <span className="text-sm flex items-center gap-1"><DollarSign className="w-4 h-4 text-emerald-500" /> Estimado: <strong className="text-emerald-500">${totalGananciaPrevia.toFixed(2)} USD</strong></span>
           <button type="submit" disabled={guardando} className="px-6 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-medium cursor-pointer">{guardando ? 'Enviando...' : 'Enviar registro definitivo'}</button>
         </div>
       </form>
-
       {editando && (
-        <form onSubmit={guardarCorreccion} className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/40 flex flex-wrap gap-3 items-center">
-          <AlertCircle className="w-4 h-4 text-amber-500" />
-          <input type="number" step="any" required value={editando.puntos} onChange={(e) => setEditando({ ...editando, puntos: e.target.value })} className="w-28 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-sm" />
-          <input type="number" required value={editando.msgs} onChange={(e) => setEditando({ ...editando, msgs: e.target.value })} className="w-24 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-sm" />
-          <input required value={editando.motivo} onChange={(e) => setEditando({ ...editando, motivo: e.target.value })} placeholder="Motivo *" className="flex-1 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-sm" />
-          <button type="button" onClick={() => setEditando(null)} className="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs cursor-pointer">Cancelar</button>
-          <button type="submit" className="px-4 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-medium cursor-pointer">Guardar</button>
+        <form onSubmit={guardarCorreccion} className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/40 space-y-3">
+          <div className="text-xs font-semibold text-amber-500 flex items-center gap-1.5">
+            <AlertCircle className="w-4 h-4" /> Editando registro de: {usuariosMap[editando.reg.trabajador_id] || 'Trabajador'}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+            <input type="date" required value={editando.fecha} onChange={(e) => setEditando({ ...editando, fecha: e.target.value })} className="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-sm" />
+            <select value={editando.turno} onChange={(e) => setEditando({ ...editando, turno: e.target.value })} className="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-sm">
+              <option value="diurno">Diurno</option><option value="nocturno">Nocturno</option><option value="especial_8h">Especial 8h</option><option value="adicional">Adicional</option>
+            </select>
+            <select required value={editando.perfil_id} onChange={(e) => setEditando({ ...editando, perfil_id: e.target.value })} className="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-sm">
+              {perfiles.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+            </select>
+            <input type="text" inputMode="decimal" required value={editando.puntos} onChange={(e) => setEditando({ ...editando, puntos: e.target.value })} placeholder="Puntos *" className="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-sm" />
+            <input type="number" min="0" required value={editando.msgs} onChange={(e) => setEditando({ ...editando, msgs: e.target.value })} placeholder="Msjs" className="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-sm" />
+            <input required value={editando.motivo} onChange={(e) => setEditando({ ...editando, motivo: e.target.value })} placeholder="Motivo obligatorio *" className="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-sm" />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setEditando(null)} className="px-3.5 py-1.5 rounded-lg bg-slate-700 text-white text-xs cursor-pointer">Cancelar</button>
+            <button type="submit" className="px-4 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-medium cursor-pointer">Guardar cambios</button>
+          </div>
         </form>
       )}
 
@@ -192,7 +174,7 @@ export default function PuntosPage() {
                 <td className="px-4 py-3 text-xs">{d.porcentaje_aplicado}%</td>
                 <td className="px-4 py-3 font-bold text-emerald-500">${Number(d.ganancia_usd).toFixed(2)} USD</td>
                 <td className="px-4 py-3 flex items-center gap-1.5">
-                  {puedeCorregir && <button onClick={() => setEditando({ det: d, puntos: String(d.puntos), msgs: String(d.mensajes_perdidos), motivo: '' })} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:text-amber-500 cursor-pointer"><Edit3 className="w-3.5 h-3.5" /></button>}
+                  {puedeCorregir && <button onClick={() => setEditando({ reg: r, det: d, fecha: r.fecha_operativa, turno: r.tipo_turno, perfil_id: d.perfil_id, puntos: String(d.puntos), msgs: String(d.mensajes_perdidos), motivo: '' })} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:text-amber-500 cursor-pointer"><Edit3 className="w-3.5 h-3.5" /></button>}
                   {miRol === 'admin' && <button onClick={async () => { if (confirm('¿Eliminar este registro definitivamente?')) { await eliminarDetallePunto(supabase, d.id, r.id, miId); cargar() } }} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:text-red-500 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>}
                 </td>
               </tr>
