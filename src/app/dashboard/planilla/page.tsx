@@ -140,12 +140,12 @@ export default function PlanillaMensualPage() {
                     const val = f.porPerfil[cp.id] || 0
                     return (
                       <td key={cp.id} className={`py-1.5 px-3 border border-slate-200 dark:border-slate-800 font-mono ${val === 0 && sinPuntos ? 'bg-amber-300/20 text-slate-400' : ''}`}>
-                        {val > 0 ? val.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0,00'}
+                        {val > 0 ? val.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : '0,00'}
                       </td>
                     )
                   })}
                   <td className={`py-1.5 px-3 border border-slate-200 dark:border-slate-800 font-mono font-semibold ${sinPuntos ? 'bg-amber-300/20 text-slate-400' : ''}`}>
-                    {f.puntosDia.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {f.puntosDia.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
                   </td>
                   <td className="py-1.5 px-3 border border-slate-200 dark:border-slate-800 font-mono">${f.usdDia.toFixed(2)}</td>
                   <td className="py-1.5 px-3 border border-slate-200 dark:border-slate-800 font-mono">{f.msgsDia > 0 ? f.msgsDia : ''}</td>
@@ -156,11 +156,11 @@ export default function PlanillaMensualPage() {
               <td className="py-2.5 px-3 border border-slate-300 dark:border-slate-700">TOTAL</td>
               {columnasPerfiles.map((cp) => (
                 <td key={cp.id} className="py-2.5 px-3 border border-slate-300 dark:border-slate-700 font-mono">
-                  {totalesPerfil[cp.id].toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {totalesPerfil[cp.id].toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
                 </td>
               ))}
               <td className="py-2.5 px-3 border border-slate-300 dark:border-slate-700 font-mono">
-                {totalPuntos.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                {totalPuntos.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
               </td>
               <td className="py-2.5 px-3 border border-slate-300 dark:border-slate-700 font-mono bg-amber-300 text-slate-950">${totalUsd.toFixed(2)}</td>
               <td className="py-2.5 px-3 border border-slate-300 dark:border-slate-700 font-mono">{totalMsgs}</td>
