@@ -74,7 +74,7 @@ export default function PuntosPage() {
   const enviarRegistro = async (e: React.FormEvent) => {
     e.preventDefault()
     setMsg(null)
-    const validas = lineas.filter((l) => l.perfil_id && Number(l.puntos) >= 0 && l.puntos !== '')
+    const validas = lineas.filter((l) => l.perfil_id && Number(String(l.puntos).replace(",", ".")) >= 0 && l.puntos !== '')
     if (validas.length === 0) return setMsg({ tipo: 'err', texto: 'Ingresa al menos un perfil con puntos.' })
     setGuardando(true)
     const { data: reg, error: errReg } = await supabase.from('registros_turno').insert({
@@ -86,7 +86,7 @@ export default function PuntosPage() {
       return setMsg({ tipo: 'err', texto: errReg?.message?.includes('idx_registro_unico_normal') ? 'Ya enviaste un registro para esta fecha y turno.' : (errReg?.message || 'Error al registrar') })
     }
     const detalles = validas.map((l) => ({
-      registro_id: reg.id, perfil_id: l.perfil_id, puntos: Number(l.puntos),
+      registro_id: reg.id, perfil_id: l.perfil_id, puntos: Number(String(l.puntos).replace(",", ".")),
       mensajes_perdidos: Math.max(0, parseInt(l.mensajes_perdidos || '0', 10)),
       porcentaje_aplicado: obtenerPct(l.perfil_id),
     }))
@@ -103,7 +103,7 @@ export default function PuntosPage() {
     e.preventDefault()
     if (!editando) return
     const { error } = await supabase.from('detalle_registro_puntos')
-      .update({ puntos: Number(editando.puntos), mensajes_perdidos: Math.max(0, parseInt(editando.msgs || '0', 10)) })
+      .update({ puntos: Number(String(editando.puntos).replace(",", ".")), mensajes_perdidos: Math.max(0, parseInt(editando.msgs || '0', 10)) })
       .eq('id', editando.det.id)
     if (!error) {
       await supabase.from('auditoria').insert({
@@ -114,7 +114,7 @@ export default function PuntosPage() {
       cargar()
     }
   }
-  const totalGananciaPrevia = lineas.reduce((acc, l) => acc + (Number(l.puntos || 0) * (obtenerPct(l.perfil_id) / 100)), 0)
+  const totalGananciaPrevia = lineas.reduce((acc, l) => acc + (Number(String(l.puntos || "0").replace(",", ".")) * (obtenerPct(l.perfil_id) / 100)), 0)
   const puedeCorregir = ['admin', 'jefe', 'supervisor'].includes(miRol)
 
   return (
@@ -148,9 +148,9 @@ export default function PuntosPage() {
                   <option value="">Selecciona perfil...</option>
                   {perfiles.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                 </select>
-                <input type="number" step="0.01" min="0" required value={l.puntos} onChange={(e) => { const c = [...lineas]; c[idx].puntos = e.target.value; setLineas(c) }} placeholder="Puntos *" className="sm:col-span-3 px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-sm" />
+                <input type="text" inputMode="decimal" required value={l.puntos} onChange={(e) => { const c = [...lineas]; c[idx].puntos = e.target.value; setLineas(c) }} placeholder="Puntos *" className="sm:col-span-3 px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-sm" />
                 <input type="number" min="0" required value={l.mensajes_perdidos} onChange={(e) => { const c = [...lineas]; c[idx].mensajes_perdidos = e.target.value; setLineas(c) }} placeholder="Msjs perd." className="sm:col-span-2 px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-sm" />
-                <div className="sm:col-span-2 text-xs text-right"><span className="text-slate-400 block">{pct}%</span><span className="font-bold text-emerald-500">${(Number(l.puntos || 0) * (pct / 100)).toFixed(2)} USD</span></div>
+                <div className="sm:col-span-2 text-xs text-right"><span className="text-slate-400 block">{pct}%</span><span className="font-bold text-emerald-500">${(Number(String(l.puntos || "0").replace(",", ".")) * (pct / 100)).toFixed(2)} USD</span></div>
                 <div className="sm:col-span-1 text-right">{lineas.length > 1 && <button type="button" onClick={() => setLineas(lineas.filter((_, i) => i !== idx))} className="text-red-400 cursor-pointer"><Trash2 className="w-4 h-4" /></button>}</div>
               </div>
             )
@@ -167,7 +167,7 @@ export default function PuntosPage() {
       {editando && (
         <form onSubmit={guardarCorreccion} className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/40 flex flex-wrap gap-3 items-center">
           <AlertCircle className="w-4 h-4 text-amber-500" />
-          <input type="number" step="0.01" required value={editando.puntos} onChange={(e) => setEditando({ ...editando, puntos: e.target.value })} className="w-28 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-sm" />
+          <input type="number" step="any" required value={editando.puntos} onChange={(e) => setEditando({ ...editando, puntos: e.target.value })} className="w-28 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-sm" />
           <input type="number" required value={editando.msgs} onChange={(e) => setEditando({ ...editando, msgs: e.target.value })} className="w-24 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-sm" />
           <input required value={editando.motivo} onChange={(e) => setEditando({ ...editando, motivo: e.target.value })} placeholder="Motivo *" className="flex-1 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-sm" />
           <button type="button" onClick={() => setEditando(null)} className="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs cursor-pointer">Cancelar</button>
