@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { ClipboardList, Plus } from 'lucide-react'
+import { ClipboardList, Plus, Trash2 } from 'lucide-react'
 
 interface Tarea {
   id: string; titulo: string; descripcion: string | null; tipo: string; responsable_id: string | null
@@ -53,6 +53,13 @@ export default function TareasPage() {
 
   const actualizarEstado = async (id: string, estado: string) => {
     await supabase.from('tareas').update({ estado }).eq('id', id)
+    cargar()
+  }
+
+  const eliminarTarea = async (id: string, titulo: string) => {
+    if (!confirm(`¿Eliminar definitivamente la tarea "${titulo}"?`)) return
+    await supabase.from('tareas').delete().eq('id', id)
+    await supabase.from('auditoria').insert({ usuario_id: miId, tabla_afectada: 'tareas', registro_id: id, accion: 'ELIMINAR_TAREA', datos_anteriores: { titulo } })
     cargar()
   }
   const puedeAsignar = ['admin', 'jefe', 'supervisor'].includes(miRol)
@@ -107,7 +114,7 @@ export default function TareasPage() {
             <div key={t.id} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5">
               <div className="flex justify-between items-start gap-2">
                 <h3 className="font-bold text-base">{t.titulo}</h3>
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-400 font-medium uppercase">{t.prioridad}</span>
+                <div className="flex items-center gap-2"><span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-400 font-medium uppercase">{t.prioridad}</span>{puedeAsignar && <button onClick={() => eliminarTarea(t.id, t.titulo)} className="p-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:text-red-500 cursor-pointer" title="Eliminar tarea"><Trash2 className="w-3.5 h-3.5" /></button>}</div>
               </div>
               {t.descripcion && <p className="text-xs text-slate-500 dark:text-slate-400">{t.descripcion}</p>}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
