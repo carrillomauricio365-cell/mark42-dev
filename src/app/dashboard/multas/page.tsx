@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { AlertTriangle, Plus } from 'lucide-react'
+import { AlertTriangle, Plus, Trash2 } from 'lucide-react'
 
 interface Multa {
   id: string; trabajador_id: string; motivo: string; fecha_operativa: string
@@ -60,6 +60,16 @@ export default function MultasPage() {
     })
     cargar()
   }
+  const eliminarMulta = async (m: Multa) => {
+    const { error } = await supabase.from('multas').delete().eq('id', m.id)
+    if (error) { alert('Error al eliminar: ' + error.message); return }
+    await supabase.from('auditoria').insert({
+      usuario_id: miId, tabla_afectada: 'multas', registro_id: m.id,
+      accion: 'ELIMINAR_MULTA', datos_anteriores: m,
+    })
+    cargar()
+  }
+
   const puedeGestionar = ['admin', 'jefe', 'supervisor'].includes(miRol)
   const nombreUsr = (id: string) => {
     const u = usuarios.find((x) => x.id === id)
@@ -114,13 +124,20 @@ export default function MultasPage() {
                     }`}>{m.estado}</span>
                   </td>
                   <td className="px-4 py-3">
-                    {puedeGestionar && (
-                      <select value={m.estado} onChange={(e) => cambiarEstado(m, e.target.value)} className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs cursor-pointer">
-                        <option value="pendiente">Pendiente</option>
-                        <option value="pagada">Pagada</option>
-                        <option value="anulada">Anulada</option>
-                      </select>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {puedeGestionar && (
+                        <select value={m.estado} onChange={(e) => cambiarEstado(m, e.target.value)} className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs cursor-pointer">
+                          <option value="pendiente">Pendiente</option>
+                          <option value="pagada">Pagada</option>
+                          <option value="anulada">Anulada</option>
+                        </select>
+                      )}
+                      {['admin', 'jefe'].includes(miRol) && (
+                        <button onClick={() => eliminarMulta(m)} title="Eliminar multa" className="p-1.5 rounded-lg text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
