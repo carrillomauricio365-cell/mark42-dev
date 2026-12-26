@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { eliminarDetallePunto } from './acciones_extra'
-import { CheckSquare, Plus, Trash2, Edit3, AlertCircle, DollarSign } from 'lucide-react'
+import { CheckSquare, Plus, Trash2, Edit3, AlertCircle, DollarSign, ChevronDown, ChevronRight, User } from 'lucide-react'
 
 interface Perfil { id: string; nombre: string }
 interface Asignacion { perfil_id: string; porcentaje_comision: number; trabajador_id: string }
@@ -33,6 +33,7 @@ export default function PuntosPage() {
   const [obs, setObs] = useState('')
   const [lineas, setLineas] = useState<LineaPunto[]>([{ perfil_id: '', puntos: '', mensajes_perdidos: '0' }])
   const [editando, setEditando] = useState<EditState | null>(null)
+  const [abiertos, setAbiertos] = useState<Record<string, boolean>>({})
   const [guardando, setGuardando] = useState(false)
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'err'; texto: string } | null>(null)
 
@@ -157,31 +158,99 @@ export default function PuntosPage() {
         </form>
       )}
 
-      <div className="overflow-x-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
-            <tr><th className="px-4 py-3">Fecha Op.</th><th className="px-4 py-3">Trabajador</th><th className="px-4 py-3">Turno</th><th className="px-4 py-3">Perfil</th><th className="px-4 py-3">Puntos</th><th className="px-4 py-3">Msjs</th><th className="px-4 py-3">%</th><th className="px-4 py-3">Ganancia</th><th className="px-4 py-3">Acciones</th></tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-            {historial.flatMap((r) => (r.detalle_registro_puntos || []).map((d) => (
-              <tr key={d.id}>
-                <td className="px-4 py-3 font-mono text-xs">{r.fecha_operativa}</td>
-                <td className="px-4 py-3 text-xs">{usuariosMap[r.trabajador_id] || 'Usuario'}</td>
-                <td className="px-4 py-3 text-xs capitalize">{r.tipo_turno}</td>
-                <td className="px-4 py-3 font-medium">{perfiles.find((p) => p.id === d.perfil_id)?.nombre || 'Perfil'}</td>
-                <td className="px-4 py-3 font-semibold">{d.puntos}</td>
-                <td className="px-4 py-3">{d.mensajes_perdidos}</td>
-                <td className="px-4 py-3 text-xs">{d.porcentaje_aplicado}%</td>
-                <td className="px-4 py-3 font-bold text-emerald-500">${Number(d.ganancia_usd).toFixed(2)} USD</td>
-                <td className="px-4 py-3 flex items-center gap-1.5">
-                  {puedeCorregir && <button onClick={() => setEditando({ reg: r, det: d, fecha: r.fecha_operativa, turno: r.tipo_turno, perfil_id: d.perfil_id, puntos: String(d.puntos), msgs: String(d.mensajes_perdidos), motivo: '' })} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:text-amber-500 cursor-pointer"><Edit3 className="w-3.5 h-3.5" /></button>}
-                  {miRol === 'admin' && <button onClick={async () => { if (confirm('¿Eliminar este registro definitivamente?')) { await eliminarDetallePunto(supabase, d.id, r.id, miId); cargar() } }} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:text-red-500 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>}
-                </td>
-              </tr>
-            )))}
-          </tbody>
-        </table>
-      </div>
+      {(() => {
+        const trunc3 = (v: number) => Math.trunc(Number(v.toFixed(6)) * 1000) / 1000
+        const grupos: Record<string, { id: string; nombre: string; filas: { r: RegistroHistorial; d: DetalleHistorial }[]; puntos: number; usd: number }> = {}
+        historial.forEach((r) => {
+          const tid = r.trabajador_id || 'sin-asignar'
+            grupos[tid] = { id: tid, nombre: usuariosMap[tid] || 'Usuario', filas: [], puntos: 0, usd: 0 }
+          }
+          ;(r.detalle_registro_puntos || []).forEach((d) => {
+            grupos[tid].filas.push({ r, d })
+            grupos[tid].puntos = trunc3(grupos[tid].puntos + Number(d.puntos || 0))
+            grupos[tid].usd += Number(d.ganancia_usd || 0)
+          })
+        })
+        const lista = Object.values(grupos).sort((a, b) => a.nombre.localeCompare(b.nombre))
+        if (lista.length === 0) {
+          return (
+            <div className="p-8 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-400 text-sm">
+              Sin registros de puntos aún.
+            </div>
+          )
+        }
+        return (
+          <div className="space-y-3">
+            {lista.map((g) => {
+              const abierto = miRol === 'empleado' ? true : Boolean(abiertos[g.id])
+              return (
+                <div key={g.id} className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+                  <button
+                    type="button"
+                    className="w-full px-5 py-4 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors cursor-pointer text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      {abierto ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
+                      <div className="w-8 h-8 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+                        <User className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-sm">{g.nombre}</p>
+                        <p className="text-xs text-slate-400">{g.filas.length} {g.filas.length === 1 ? 'registro' : 'registros'}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-6 text-sm">
+                      <div className="text-right">
+                        <span className="text-[11px] uppercase text-slate-400 block">Total Puntos</span>
+                        <span className="font-bold">{g.puntos}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[11px] uppercase text-slate-400 block">Ganancia</span>
+                        <span className="font-bold text-emerald-500">${g.usd.toFixed(2)} USD</span>
+                      </div>
+                    </div>
+                  </button>
+                  {abierto && (
+                    <div className="overflow-x-auto border-t border-slate-200 dark:border-slate-800">
+                      <table className="w-full text-left text-sm">
+                        <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
+                          <tr>
+                            <th className="px-4 py-3">Fecha Op.</th>
+                            <th className="px-4 py-3">Turno</th>
+                            <th className="px-4 py-3">Perfil</th>
+                            <th className="px-4 py-3">Puntos</th>
+                            <th className="px-4 py-3">Msjs</th>
+                            <th className="px-4 py-3">%</th>
+                            <th className="px-4 py-3">Ganancia</th>
+                            <th className="px-4 py-3">Acciones</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                          {g.filas.map(({ r, d }) => (
+                            <tr key={d.id}>
+                              <td className="px-4 py-3 font-mono text-xs">{r.fecha_operativa}</td>
+                              <td className="px-4 py-3 text-xs capitalize">{r.tipo_turno}</td>
+                              <td className="px-4 py-3 font-medium">{perfiles.find((p) => p.id === d.perfil_id)?.nombre || 'Perfil'}</td>
+                              <td className="px-4 py-3 font-semibold">{trunc3(Number(d.puntos || 0))}</td>
+                              <td className="px-4 py-3">{d.mensajes_perdidos}</td>
+                              <td className="px-4 py-3 text-xs">{d.porcentaje_aplicado}%</td>
+                              <td className="px-4 py-3 font-bold text-emerald-500">${Number(d.ganancia_usd).toFixed(2)} USD</td>
+                              <td className="px-4 py-3 flex items-center gap-1.5">
+                                {puedeCorregir && <button onClick={() => setEditando({ reg: r, det: d, fecha: r.fecha_operativa, turno: r.tipo_turno, perfil_id: d.perfil_id, puntos: String(d.puntos), msgs: String(d.mensajes_perdidos), motivo: '' })} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:text-amber-500 cursor-pointer"><Edit3 className="w-3.5 h-3.5" /></button>}
+                                {miRol === 'admin' && <button onClick={async () => { if (confirm('¿Eliminar este registro definitivamente?')) { await eliminarDetallePunto(supabase, d.id, r.id, miId); cargar() } }} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:text-red-500 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )
+      })()}
     </div>
   )
 }
