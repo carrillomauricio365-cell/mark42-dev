@@ -34,6 +34,7 @@ export default function PuntosPage() {
   const [lineas, setLineas] = useState<LineaPunto[]>([{ perfil_id: '', puntos: '', mensajes_perdidos: '0' }])
   const [editando, setEditando] = useState<EditState | null>(null)
   const [abiertos, setAbiertos] = useState<Record<string, boolean>>({})
+  const [abiertos, setAbiertos] = useState<Record<string, boolean>>({})
   const [guardando, setGuardando] = useState(false)
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'err'; texto: string } | null>(null)
 
@@ -187,6 +188,61 @@ export default function PuntosPage() {
                 <div key={g.id} className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
                   <button
                     type="button"
+                    className="w-full px-5 py-4 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors cursor-pointer text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      {abierto ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
+                      <div className="w-8 h-8 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+                        <User className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-sm">{g.nombre}</p>
+                        <p className="text-xs text-slate-400">{g.filas.length} {g.filas.length === 1 ? 'registro' : 'registros'}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-6 text-sm">
+                      <div className="text-right">
+                        <span className="text-[11px] uppercase text-slate-400 block">Total Puntos</span>
+                        <span className="font-bold">{g.puntos}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[11px] uppercase text-slate-400 block">Ganancia</span>
+                        <span className="font-bold text-emerald-500">${g.usd.toFixed(2)} USD</span>
+                      </div>
+                    </div>
+                  </button>
+                  {abierto && (
+                    {(() => {
+        const trunc3 = (v: number) => Math.trunc(Number(v.toFixed(6)) * 1000) / 1000
+        const grupos: Record<string, { id: string; nombre: string; filas: { r: RegistroHistorial; d: DetalleHistorial }[]; puntos: number; usd: number }> = {}
+        historial.forEach((r) => {
+          const tid = r.trabajador_id || 'sin-asignar'
+          if (!grupos[tid]) {
+            grupos[tid] = { id: tid, nombre: usuariosMap[tid] || 'Usuario', filas: [], puntos: 0, usd: 0 }
+          }
+          ;(r.detalle_registro_puntos || []).forEach((d) => {
+            grupos[tid].filas.push({ r, d })
+            grupos[tid].puntos = trunc3(grupos[tid].puntos + Number(d.puntos || 0))
+            grupos[tid].usd += Number(d.ganancia_usd || 0)
+          })
+        })
+        const lista = Object.values(grupos).sort((a, b) => a.nombre.localeCompare(b.nombre))
+        if (lista.length === 0) {
+          return (
+            <div className="p-8 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-400 text-sm">
+              Sin registros de puntos aún.
+            </div>
+          )
+        }
+        return (
+          <div className="space-y-3">
+            {lista.map((g) => {
+              const abierto = miRol === 'empleado' ? true : Boolean(abiertos[g.id])
+              return (
+                <div key={g.id} className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setAbiertos((prev) => ({ ...prev, [g.id]: !prev[g.id] }))}
                     className="w-full px-5 py-4 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors cursor-pointer text-left"
                   >
                     <div className="flex items-center gap-3">
